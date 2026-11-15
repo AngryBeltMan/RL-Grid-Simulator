@@ -83,6 +83,16 @@ void PT_setAction(policy_table_t policy, uint32_t stateIndex, double probabiliti
     memcpy(policy->stateActions[stateIndex].actions, probabilities, sizeof(double) * N_ACTIONS);
 }
 
+void PT_highestActionEpsilonGreedy(policy_table_t policy, uint32_t stateIndex, action_t highestAction, double epsilon) {
+    assert(policy);
+    assert(highestAction < N_ACTIONS);
+    assert(epsilon >= 0 && epsilon < 1);
+    double explorationProb = epsilon / N_ACTIONS;
+    ACTION_ITER(action) {
+        policy->stateActions[stateIndex].actions[action] = (highestAction == action) ? (1 - epsilon + explorationProb) : explorationProb;
+    }
+}
+
 void PT_draw(policy_table_t policy, uint32_t columns) {
     int width = 80;
     int height = 80;

@@ -1,3 +1,4 @@
+#include <raylib.h>
 #include <simulation/state.h>
 // 4 refers to the possible directions a starting state take to travel to a new state.
 // These refer to up, right, down, and left.
@@ -56,8 +57,7 @@ void STATE_draw(state_t state, int w, int h, int x, int y) {
         case STATE_HAZARD: { color = RED; } break;
         case STATE_GOAL: { color = LIME; } break;
     }
-
-    DrawRectangleLines(x, y, w, h, color);
+    DrawRectangleLinesEx((Rectangle) {.x = x, .y = y, .width = w, .height = h}, 3.0, color);
     char msg[8];
     snprintf(msg, 8, "%i", state->index);
     DrawText(msg, x + w / 4, y + h / 2, 8, BLACK);

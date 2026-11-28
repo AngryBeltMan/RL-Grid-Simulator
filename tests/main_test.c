@@ -6,11 +6,14 @@
 // Not covered on purpose: QTABLE_free (unimplemented) and QTABLE_clearDependent.
 
 #include "acutest.h"
+#include "la.h"
 
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <bellman/q_table.h>
+#include <model-free/nn.h>
+#include <string.h>
 
 #define N_STATES 5
 
@@ -374,8 +377,121 @@ void test_clear_makes_deleteEntry_fail(void) {
     TEST_CHECK(QTABLE_deleteEntry(table, 1, 0) == -1);
 }
 
-// ---------------------------------------------------------------------------
+void test_singleNNLayer_evaluate(void) {
+    /* Weights shape: [nOut][nIn] = [2][3] */
+    double weights[6] = { 1.0, 2.0, -0.5, -2.0, 1.0,  0.5};
 
+    /* Bias shape: [nOut] = [2] */
+    double bias[2] = {0.5, -1.0};
+    matrix_t weightsMatrix = (matrix_t) {
+        .elements = weights,
+        .nElements = 6,
+        .columnLen = 3
+    };
+    matrix_t biasMatrix = (matrix_t) {
+        .elements = bias,
+        .nElements = 2,
+        .columnLen = 1
+    };
+    nn_layer_t layer = {
+        .weights = weightsMatrix,
+        .biases = biasMatrix,
+        .activation = activation
+    };
+
+    double input[3] = {2.0, 1.0, 4.0};
+    matrix_t inputMatrix = (matrix_t) {
+        .elements = input,
+        .nElements = 3,
+        .columnLen = 1
+    };
+    matrix_t output = matrixNew(2, 1);
+
+    NNLAYER_evaluate(layer, inputMatrix, output);
+
+    /* Expected outputs verified via Python:
+       z[0] = (1.0*2.0 + 2.0*1.0 + -0.5*4.0) + 0.5 =  2.5 -> ReLU -> 2.5
+       z[1] = (-2.0*2.0 + 1.0*1.0 + 0.5*4.0) - 1.0 = -2.0 -> ReLU -> 0.0 */
+    const double eps = 1e-9;
+    TEST_CHECK(fabs(output.elements[0] - 2.5) < eps);
+    TEST_CHECK(fabs(output.elements[1] - 0.0) < eps);
+    matrixFree(output);
+}
+
+// Linear algebra math tests
+void test_matrixMaxV() {
+    matrix_t m1 = matrixNew(3,3);
+    TEST_CHECK(m1.nElements == 9);
+    TEST_CHECK(m1.columnLen == 3);
+    for (int i = 0; i < m1.nElements; i++) {
+        m1.elements[i] = i;
+    }
+    double maxV = matrixMaxV(m1);
+    TEST_CHECK(maxV == 8.0);
+    matrixFree(m1);
+}
+
+void test_matrixAdd() {
+    matrix_t m1 = matrixNew(3,3);
+    matrix_t m2 = matrixNew(3,3);
+
+    for (int i = 0; i < m1.nElements; i++) {
+        m1.elements[i] = i;
+        m2.elements[i] = 1;
+    }
+    matrixAdd(m1, m2, m1);
+
+    for (int i = 0; i < m1.nElements; i++) {
+        TEST_CHECK(m1.elements[i] == i + 1);
+    }
+    matrixFree(m1);
+    matrixFree(m2);
+}
+void test_matrixScale() {
+    matrix_t m1 = matrixNew(3,3);
+
+    for (int i = 0; i < m1.nElements; i++) {
+        m1.elements[i] = 5;
+    }
+    matrixScale(m1, 0.5);
+
+    for (int i = 0; i < m1.nElements; i++) {
+        TEST_CHECK(m1.elements[i] == 2.5);
+    }
+    matrixFree(m1);
+}
+void test_matrixATransposeX(void) {
+    matrix_t A = matrixNew(2,3);
+    for (int i = 0; i < A.nElements; i++) {
+        A.elements[i] = i + 1;
+    }
+    matrix_t x = matrixNew(2, 1);
+    for (int i = 0; i < x.nElements; i++) {
+        x.elements[i] = i + 1;
+    }
+    // printf("\n");
+    // matrixPrint(A);
+    // matrixPrint(x);
+
+    matrix_t out = matrixNew(3, 1);
+    matrixATransposeX(A, x, out);
+
+    double expOut[3] = {9, 12, 15};
+    // for (int i = 0; i < 3; i++) { printf("%f\n", out.elements[i]); }
+    assert(memcmp(out.elements, expOut, sizeof(double) * out.nElements) == 0);
+    matrixFree(A);
+    matrixFree(x);
+    matrixFree(out);
+}
+
+void test_NNLossGradient() {
+    // size_t layerLens[] = {1,2,3,4};
+    // nn_t nn = NN_new(layerLens, 4, activation, basicDerivative);
+    // nn_t staticNN = NN_new(layerLens, 4, activation, basicDerivative);
+    // sarsa_t sarsa = {.sT = 0, .aT = 1, .rPrime = 0, .sPrime = 1, .aPrime = 0};
+    // NN_lossGradient(nn, staticNN, sarsa);
+}
+// ---------------------------------------------------------------------------
 TEST_LIST = {
     // QTABLE_new
     { "new/not_null",                         q_table_test_new_not_null },
@@ -460,6 +576,14 @@ TEST_LIST = {
 
     // GRID_free
     { "free/does_not_crash",                   test_free_does_not_crash },
+    // Neural Networks
+    { "NN/singleLayerEvaluationCorrectness",    test_singleNNLayer_evaluate },
+    // Linear Algebra
+    { "LA/matrixMaxV",    test_matrixMaxV },
+    { "LA/matrixAdd",    test_matrixAdd },
+    { "LA/matrixScale",    test_matrixScale },
+    { "LA/matrixATransposeX",    test_matrixATransposeX },
+    { "LA/NNLossGradient",     test_NNLossGradient },
 
     { NULL, NULL } // End of tests entry
 };

@@ -21,7 +21,7 @@ typedef enum {
 // The last element is the reward/punishment from attempting to travel to a NULL state.
 #define REWARDS_LEN (4)
 
-const static double REWARDS[REWARDS_LEN] = {0, -100, 10, -10};
+const static double REWARDS[REWARDS_LEN] = {0, -10, 10, -10};
 
 // 5 refers to the 5 possible actions taken at each state. Hence, we would need the action-value for each action in each state.
 #define N_ACTIONS 5
